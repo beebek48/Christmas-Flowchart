@@ -12,6 +12,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
     <!-- Font Awesome for clean kitchen & holiday icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -196,6 +197,7 @@
                     <span id="publishModeSeparator">•</span>
                     <button id="resetSampleBtn" class="hover:text-gold-400 underline decoration-dotted transition cursor-pointer">Reset Demo</button>
                     <span id="resetClearSeparator">•</span>
+                    <button id="importLocalScheduleBtn" class="hidden hover:text-gold-400 underline decoration-dotted transition cursor-pointer" title="Import this browser's saved schedule into the shared planner">Import Local Schedule</button>
                     <button id="clearAllBtn" class="hover:text-cranberry-400 underline decoration-dotted transition cursor-pointer">Clear</button>
                 </div>
             </div>
@@ -658,6 +660,17 @@
         let isPublishMode = false;
         const EDITOR_PASSWORD = 'Santa2026';
         let editorUnlocked = false;
+        const SUPABASE_URL = 'https://objqefxhxvunwiuymkxr.supabase.co';
+        const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_IysD1r3qNYa8mpoaRxLChg_yGL66YX4';
+        const SHARED_SCHEDULE_ID = 'christmas-appetizer';
+        const LOCAL_SCHEDULE_BACKUP_KEY = 'xmas_appetizer_local_before_shared_v1';
+        const supabaseClient = window.supabase
+            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+            : null;
+        let sharedScheduleReady = false;
+        let sharedScheduleHasRow = false;
+        let hasLocalScheduleBackup = false;
+        let sharedSaveQueue = Promise.resolve();
 
         function setPublishMode(enabled, persist = true) {
             if (enabled) {
@@ -684,6 +697,7 @@
             const mobileAddBtn = document.getElementById('mobileAddDishBtn');
             const linkBtn = document.getElementById('linkModeBtn');
             const gridSelectedBar = document.getElementById('gridSelectedBar');
+            const importLocalBtn = document.getElementById('importLocalScheduleBtn');
 
             publishBtn.textContent = enabled ? 'Unlock Edit Mode' : 'Publish View';
             publishBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
@@ -693,6 +707,7 @@
 
             [resetBtn, clearBtn, separator, resetClearSeparator].forEach(el => el.classList.toggle('hidden', enabled));
             [addBtn, linkBtn, mobileAddBtn].forEach(el => el.classList.toggle('hidden', enabled));
+            importLocalBtn.classList.toggle('hidden', enabled || !hasLocalScheduleBackup);
 
             if (enabled) {
                 isLinkMode = false;
@@ -702,7 +717,9 @@
                 closeDishModal();
                 showToast('Publish View enabled — editing controls are hidden');
             } else {
-                showToast('Edit Mode enabled');
+                showToast(hasLocalScheduleBackup
+                    ? 'A previous local schedule is available to import'
+                    : 'Edit Mode enabled');
             }
 
             renderAll();
@@ -734,40 +751,114 @@
 
         // --- STORAGE ---
         function saveToStorage() {
-            localStorage.setItem('xmas_appetizer_flowchart_v1', JSON.stringify(dishes));
+            const snapshot = JSON.stringify(dishes);
+            localStorage.setItem('xmas_appetizer_flowchart_v1', snapshot);
+
+            if (!sharedScheduleReady) {
+                showToast('Saved only in this browser; the shared schedule is unavailable');
+                return Promise.resolve(false);
+            }
+
+            sharedSaveQueue = sharedSaveQueue.then(async () => {
+                const { error } = await supabaseClient
+                    .from('planner_state')
+                    .upsert({
+                        id: SHARED_SCHEDULE_ID,
+                        dishes: JSON.parse(snapshot),
+                        updated_at: new Date().toISOString()
+                    });
+
+                if (error) throw error;
+                sharedScheduleHasRow = true;
+                return true;
+            }).catch(error => {
+                console.error('Failed to save shared schedule', error);
+                showToast('Online save failed; this browser still has the saved copy');
+                return false;
+            });
+            return sharedSaveQueue;
         }
 
-        function loadFromStorage() {
+        function stableStringify(value) {
+            if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+            if (value && typeof value === 'object') {
+                return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(',')}}`;
+            }
+            return JSON.stringify(value);
+        }
+
+        function normalizeDishes(parsed) {
+            // Migrate legacy station IDs ('oven' -> 'upper_oven', 'airfryer' -> 'lower_oven')
+            const validIds = new Set(STATIONS.map(s => s.id));
+            const mapLegacyStation = (st) => {
+                if (st === 'oven') return 'upper_oven';
+                if (st === 'airfryer') return 'lower_oven';
+                return validIds.has(st) ? st : 'upper_oven';
+            };
+
+            return parsed.map(d => {
+                const rawStations = Array.isArray(d.stations) && d.stations.length > 0
+                    ? d.stations
+                    : (d.station ? [d.station] : ['upper_oven']);
+                const normalizedStations = [...new Set(rawStations.map(mapLegacyStation))];
+                const { station, ...rest } = d;
+                return { ...rest, stations: normalizedStations };
+            });
+        }
+
+        async function loadFromStorage() {
             const saved = localStorage.getItem('xmas_appetizer_flowchart_v1');
+            let localDishes = null;
+            hasLocalScheduleBackup = localStorage.getItem(LOCAL_SCHEDULE_BACKUP_KEY) !== null;
+
             if (saved !== null) {
                 try {
                     const parsed = JSON.parse(saved);
-                    if (Array.isArray(parsed)) {
-                        // Migrate legacy station IDs ('oven' -> 'upper_oven', 'airfryer' -> 'lower_oven')
-                        const validIds = new Set(STATIONS.map(s => s.id));
-                        const mapLegacyStation = (st) => {
-                            if (st === 'oven') return 'upper_oven';
-                            if (st === 'airfryer') return 'lower_oven';
-                            return validIds.has(st) ? st : 'upper_oven';
-                        };
-
-                        dishes = parsed.map(d => {
-                            const rawStations = Array.isArray(d.stations) && d.stations.length > 0
-                                ? d.stations
-                                : (d.station ? [d.station] : ['upper_oven']);
-                            const normalizedStations = [...new Set(rawStations.map(mapLegacyStation))];
-                            const { station, ...rest } = d;
-                            return { ...rest, stations: normalizedStations };
-                        });
-                        saveToStorage();
-                        return;
-                    }
+                    if (!Array.isArray(parsed)) throw new Error('Saved schedule is not a dish list');
+                    localDishes = normalizeDishes(parsed);
                 } catch (e) {
-                    console.error('Failed to load saved schedule', e);
+                    console.error('Failed to load local schedule', e);
                 }
             }
-            dishes = JSON.parse(JSON.stringify(SAMPLE_DISHES));
-            saveToStorage();
+
+            try {
+                if (!supabaseClient) throw new Error('Supabase client library did not load');
+                const { data, error } = await supabaseClient
+                    .from('planner_state')
+                    .select('dishes')
+                    .eq('id', SHARED_SCHEDULE_ID)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                sharedScheduleReady = true;
+                sharedScheduleHasRow = data !== null;
+
+                if (data) {
+                    if (!Array.isArray(data.dishes)) {
+                        throw new Error('Shared schedule is not a dish list');
+                    }
+                    const sharedDishes = normalizeDishes(data.dishes);
+                    if (localDishes !== null && stableStringify(localDishes) !== stableStringify(sharedDishes)) {
+                        if (!hasLocalScheduleBackup) {
+                            localStorage.setItem(LOCAL_SCHEDULE_BACKUP_KEY, JSON.stringify(localDishes));
+                            hasLocalScheduleBackup = true;
+                        }
+                    }
+                    dishes = sharedDishes;
+                    localStorage.setItem('xmas_appetizer_flowchart_v1', JSON.stringify(dishes));
+                    return;
+                }
+            } catch (e) {
+                sharedScheduleReady = false;
+                console.error('Failed to load shared schedule', e);
+                showToast('Could not load the shared schedule; showing this browser’s saved copy');
+            }
+
+            dishes = localDishes !== null
+                ? localDishes
+                : JSON.parse(JSON.stringify(SAMPLE_DISHES));
+            localStorage.setItem('xmas_appetizer_flowchart_v1', JSON.stringify(dishes));
         }
 
         // --- TIME & COLOR HELPERS ---
@@ -1647,6 +1738,45 @@
                 showToast('Cleared all dishes');
             });
 
+            document.getElementById('importLocalScheduleBtn').addEventListener('click', async () => {
+                if (isPublishMode || !sharedScheduleReady) {
+                    showToast('The shared schedule is unavailable right now');
+                    return;
+                }
+
+                const savedLocalSchedule = localStorage.getItem(LOCAL_SCHEDULE_BACKUP_KEY);
+                if (savedLocalSchedule === null) {
+                    hasLocalScheduleBackup = false;
+                    document.getElementById('importLocalScheduleBtn').classList.add('hidden');
+                    showToast('No previous local schedule was found');
+                    return;
+                }
+
+                let parsed;
+                try {
+                    parsed = JSON.parse(savedLocalSchedule);
+                    if (!Array.isArray(parsed)) throw new Error('Saved schedule is not a dish list');
+                } catch (error) {
+                    console.error('Failed to read previous local schedule', error);
+                    showToast('Could not read the previous local schedule');
+                    return;
+                }
+
+                if (!window.confirm(`Replace the shared schedule with this browser's previous schedule (${parsed.length} dishes)?`)) return;
+
+                dishes = normalizeDishes(parsed);
+                selectedRelativeFilter = 'ALL';
+                selectedGridDishId = null;
+                renderAll();
+
+                if (await saveToStorage()) {
+                    localStorage.removeItem(LOCAL_SCHEDULE_BACKUP_KEY);
+                    hasLocalScheduleBackup = false;
+                    document.getElementById('importLocalScheduleBtn').classList.add('hidden');
+                    showToast('Previous local schedule imported and shared');
+                }
+            });
+
             // View Toggles
             document.getElementById('viewFlowBtn').addEventListener('click', () => setActiveView('FLOW'));
             document.getElementById('viewGridBtn').addEventListener('click', () => setActiveView('GRID'));
@@ -1863,6 +1993,7 @@
                     localStorage.setItem('xmas_appetizer_editor_unlocked', 'true');
                     closeEditorPasswordModal();
                     setPublishMode(false);
+                    saveToStorage();
                 } else {
                     error.classList.remove('hidden');
                     input.select();
@@ -1878,8 +2009,8 @@
         }
 
         // --- BOOTSTRAP ON DOM READY ---
-        document.addEventListener('DOMContentLoaded', () => {
-            loadFromStorage();
+        document.addEventListener('DOMContentLoaded', async () => {
+            await loadFromStorage();
             initStaticUI();
             bindEventListeners();
 
@@ -1887,6 +2018,10 @@
             const publishedByUrl = new URLSearchParams(window.location.search).get('mode') === 'publish';
             const publishedByStorage = localStorage.getItem('xmas_appetizer_publish_mode') === 'true';
             setPublishMode(publishedByUrl || publishedByStorage, false);
+
+            if (!isPublishMode && sharedScheduleReady && !sharedScheduleHasRow) {
+                saveToStorage();
+            }
 
             setActiveView(window.innerWidth >= 768 ? 'GRID' : 'FLOW');
         });
