@@ -1,0 +1,1895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Holiday Grazing Board & Kitchen Flowchart</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Playfair Display for festive headings -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for clean kitchen & holiday icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    },
+                    colors: {
+                        evergreen: {
+                            50: '#f2f7f5',
+                            100: '#dfece6',
+                            600: '#1f5c43',
+                            700: '#184935',
+                            800: '#123829',
+                            900: '#0d291e',
+                        },
+                        cranberry: {
+                            50: '#fdf2f4',
+                            100: '#fce7eb',
+                            500: '#c82841',
+                            600: '#a81d33',
+                            700: '#8a1629',
+                        },
+                        gold: {
+                            100: '#fef6d8',
+                            400: '#e8b948',
+                            500: '#d49e2a',
+                            600: '#b37f19',
+                        },
+                        cream: '#faf8f5'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #faf8f5;
+            color: #1e293b;
+            user-select: none;
+        }
+        /* Custom subtle scrollbars */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1efe9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        .dish-card {
+            transition: box-shadow 0.15s ease, transform 0.08s ease, opacity 0.2s ease;
+            touch-action: none;
+        }
+        .dish-card:hover {
+            z-index: 30;
+        }
+        .dish-card.dragging {
+            z-index: 50 !important;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.15);
+            opacity: 0.95;
+            cursor: grabbing !important;
+        }
+        .resize-handle {
+            cursor: ew-resize;
+            touch-action: none;
+        }
+        /* Grid background lines for 30-min intervals */
+        .timeline-grid-bg {
+            background-size: 90px 100%;
+            background-image: linear-gradient(to right, rgba(203, 213, 225, 0.6) 1px, transparent 1px);
+        }
+        .timeline-grid-sub {
+            background-size: 45px 100%;
+            background-image: linear-gradient(to right, rgba(226, 232, 240, 0.45) 1px, transparent 1px);
+        }
+        @keyframes pulse-border {
+            0%, 100% { border-color: #ef4444; }
+            50% { border-color: #fca5a5; }
+        }
+        .collision-warning {
+            animation: pulse-border 2s infinite;
+        }
+        /* Hide scrollbars cleanly for horizontal pill scrollers */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Bottom sheet transition for mobile */
+        .sheet-panel {
+            transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pb-20 md:pb-0">
+
+    <!-- Top Festive Header & Control Bar -->
+    <header class="bg-evergreen-900 text-white shadow-lg border-b-4 border-gold-500 sticky top-0 z-40">
+        <div class="max-w-[1600px] mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2">
+            <!-- Brand / Title -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-cranberry-600 flex items-center justify-center shadow-inner border border-cranberry-500 text-gold-400 text-base sm:text-lg shrink-0">
+                    <i class="fa-solid fa-holly-berry"></i>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="font-serif text-lg sm:text-2xl tracking-tight text-white flex items-center gap-2 truncate">
+                        <span class="truncate">Christmas Appetizer Flow</span>
+                        <span class="hidden lg:inline-block text-xs font-sans font-semibold uppercase tracking-wider bg-evergreen-700 text-gold-400 px-2.5 py-0.5 rounded-full border border-evergreen-600">All-Day Grazing</span>
+                    </h1>
+                    <p class="hidden sm:block text-xs text-evergreen-100 opacity-85">Tap any dish to edit • Nudge times or drag cards on the timeline</p>
+                </div>
+            </div>
+
+            <!-- View Mode Toggle Pill (Always accessible) -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <div class="bg-evergreen-950/70 p-1 rounded-xl border border-evergreen-700 flex items-center" role="group" aria-label="View Switcher">
+                    <button id="viewFlowBtn" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer bg-gold-500 text-evergreen-900 shadow-xs">
+                        <i class="fa-solid fa-list-check"></i>
+                        <span>Flow List</span>
+                    </button>
+                    <button id="viewGridBtn" class="px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer text-evergreen-100 hover:text-white">
+                        <i class="fa-solid fa-timeline"></i>
+                        <span>Timeline</span>
+                    </button>
+                </div>
+
+                <!-- Desktop-only Quick Controls (Mobile uses Sticky Bottom Bar) -->
+                <div class="hidden md:flex items-center gap-2">
+                    <button id="toggleFlowsBtn" class="bg-evergreen-800 hover:bg-evergreen-700 text-white text-xs font-medium px-3 py-2 rounded-xl border border-evergreen-600 flex items-center gap-1.5 transition cursor-pointer" title="Toggle Flowchart Dependency Arrows">
+                        <i class="fa-solid fa-diagram-project text-gold-400"></i>
+                        <span>Arrows:</span>
+                        <span id="flowStatusText" class="font-semibold text-gold-400">ON</span>
+                    </button>
+
+                    <button id="linkModeBtn" class="bg-evergreen-800 hover:bg-evergreen-700 text-white text-xs font-medium px-3 py-2 rounded-xl border border-evergreen-600 flex items-center gap-1.5 transition cursor-pointer" title="Click two dishes to connect them in sequence">
+                        <i class="fa-solid fa-link text-emerald-300"></i>
+                        <span>Connect</span>
+                    </button>
+
+                    <button id="exportBtn" class="bg-gold-500 hover:bg-gold-400 text-evergreen-900 text-xs font-bold px-3.5 py-2 rounded-xl shadow flex items-center gap-1.5 transition cursor-pointer">
+                        <i class="fa-solid fa-share-nodes"></i>
+                        <span>Share</span>
+                    </button>
+
+                    <button id="addDishBtn" class="bg-cranberry-600 hover:bg-cranberry-500 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-md border border-cranberry-500 flex items-center gap-1.5 transition cursor-pointer">
+                        <i class="fa-solid fa-plus"></i>
+                        <span>Add Dish</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Secondary Status & Legend Bar -->
+        <div class="bg-evergreen-800/90 border-t border-evergreen-700/80 px-3 sm:px-4 py-1.5 text-xs">
+            <div class="max-w-[1600px] mx-auto flex items-center justify-between gap-2">
+                <div class="flex items-center gap-3 text-evergreen-100 overflow-x-auto no-scrollbar">
+                    <span class="flex items-center gap-1.5 shrink-0">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+                        <strong id="dishCountBadge">12</strong> Dishes
+                    </span>
+                    <span id="conflictSummary" class="flex items-center gap-1 text-amber-300 font-semibold shrink-0 hidden">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                        <span id="conflictCountText">0</span> Overlaps
+                    </span>
+                    <span id="linkBanner" class="hidden bg-gold-500 text-evergreen-900 font-bold px-2.5 py-0.5 rounded-full animate-pulse shrink-0">
+                        Tap 1st dish, then 2nd dish to connect
+                    </span>
+                </div>
+
+                <div class="flex items-center gap-2.5 text-evergreen-100 shrink-0">
+                    <button id="publishModeBtn" onclick="isPublishMode ? requestEditorUnlock() : setPublishMode(true)" class="hover:text-gold-400 underline decoration-dotted transition cursor-pointer" aria-pressed="false">Publish View</button>
+                    <span id="publishModeSeparator">•</span>
+                    <button id="resetSampleBtn" class="hover:text-gold-400 underline decoration-dotted transition cursor-pointer">Reset Demo</button>
+                    <span id="resetClearSeparator">•</span>
+                    <button id="clearAllBtn" class="hover:text-cranberry-400 underline decoration-dotted transition cursor-pointer">Clear</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Interactive Workspace -->
+    <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-5 flex flex-col gap-3 sm:gap-4">
+        
+        <!-- Horizontally Scrollable Chef / Relative Filter Pills + Sub-grouping -->
+        <div class="bg-white rounded-2xl p-2 sm:p-2.5 shadow-sm border border-slate-200/80 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 flex-1">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1.5 shrink-0">Chef:</span>
+                <div id="relativePills" class="flex items-center gap-1.5">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- Grouping mode for Flow List view -->
+            <div id="flowGroupControls" class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl shrink-0">
+                <button id="flowGroupTimeBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-evergreen-900 shadow-xs transition cursor-pointer">By Time</button>
+                <button id="flowGroupStationBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">By Station</button>
+            </div>
+        </div>
+
+        <!-- VIEW 1: MOBILE-FIRST VERTICAL FLOWCHART / WAVE AGENDA VIEW -->
+        <section id="mobileFlowView" class="flex flex-col gap-3">
+            <div id="flowCardsContainer" class="flex flex-col gap-2">
+                <!-- Rendered dynamically as vertical flowchart waves -->
+            </div>
+        </section>
+
+        <!-- VIEW 2: HORIZONTAL SWIMLANE TIMELINE GRID VIEW -->
+        <section id="timelineGridView" class="hidden bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden flex-col flex-1 relative">
+            
+            <!-- Mobile Quick-Nudge Toolbar when a card is selected in Timeline View -->
+            <div id="gridSelectedBar" class="hidden bg-evergreen-50 border-b border-evergreen-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-2.5 h-2.5 rounded-full bg-cranberry-600 shrink-0"></span>
+                    <span id="gridSelectedTitle" class="text-xs font-bold text-evergreen-900 truncate">Selected Dish</span>
+                    <span id="gridSelectedTime" class="text-[11px] font-semibold text-evergreen-700 bg-white px-2 py-0.5 rounded-md border border-evergreen-200 shrink-0">12:00 PM</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="gridNudgeBackBtn" class="bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-800 border border-slate-300 font-bold text-xs px-2.5 py-1.5 rounded-lg shadow-2xs cursor-pointer">-15m</button>
+                    <button id="gridNudgeFwdBtn" class="bg-white hover:bg-slate-100 active:bg-slate-200 text-slate-800 border border-slate-300 font-bold text-xs px-2.5 py-1.5 rounded-lg shadow-2xs cursor-pointer">+15m</button>
+                    <button id="gridEditSelectedBtn" class="bg-evergreen-700 text-white font-bold text-xs px-3 py-1.5 rounded-lg shadow-2xs cursor-pointer">Edit</button>
+                </div>
+            </div>
+
+            <!-- Scrollable Timeline Wrapper -->
+            <div id="timelineScrollContainer" class="overflow-x-auto overflow-y-auto relative flex-1" style="max-height: calc(100vh - 230px); min-height: 500px;">
+                
+                <!-- Inner Fixed-Scale Canvas (11:00 AM to 10:00 PM = 660 mins -> 180px/hr = 1980px width + label col) -->
+                <div id="timelineCanvas" class="relative" style="width: 2130px;">
+                    
+                    <!-- Sticky Time Header Row -->
+                    <div class="sticky top-0 z-30 flex bg-slate-50 border-b border-slate-200 shadow-sm h-11">
+                        <!-- Top-Left Corner Header -->
+                        <div class="sticky left-0 z-40 w-[150px] sm:w-[210px] shrink-0 bg-slate-100 border-r border-slate-200 px-3 sm:px-4 flex items-center justify-between">
+                            <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-600">Station</span>
+                            <i class="fa-solid fa-clock text-slate-400 text-xs"></i>
+                        </div>
+                        <!-- Hour & Half-Hour Markers -->
+                        <div id="timeAxisHeader" class="relative flex-1 flex">
+                            <!-- Generated via JS -->
+                        </div>
+                    </div>
+
+                    <!-- SVG Dependency Flowchart Layer -->
+                    <svg id="dependencySvg" class="absolute top-11 left-[150px] sm:left-[210px] pointer-events-none z-20" width="1980" height="750">
+                        <defs>
+                            <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                                <polygon points="0 0, 8 3, 0 6" fill="#d49e2a" />
+                            </marker>
+                            <marker id="arrowhead-active" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+                                <polygon points="0 0, 8 3, 0 6" fill="#c82841" />
+                            </marker>
+                        </defs>
+                        <g id="arrowsGroup"></g>
+                    </svg>
+
+                    <!-- Swimlanes Container -->
+                    <div id="swimlanesContainer" class="relative divide-y divide-slate-200">
+                        <!-- Swimlanes rendered here -->
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- Bottom Helpful Hint Bar -->
+            <div class="bg-slate-50 border-t border-slate-200 px-4 py-2 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-3">
+                    <span><i class="fa-solid fa-hand-pointer text-evergreen-600 mr-1"></i> <strong>Tap card:</strong> Select & nudge or edit</span>
+                    <span><i class="fa-solid fa-arrows-up-down-left-right text-evergreen-600 mr-1"></i> <strong>Drag:</strong> Move time or station</span>
+                </div>
+                <div class="text-slate-400 font-medium">Auto-saved</div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Mobile Sticky Bottom Action Bar (< 768px) -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-4px_16px_rgba(0,0,0,0.08)] px-3 py-2 flex items-center justify-between gap-2">
+        <button id="mobileExportBtn" class="flex-1 bg-slate-100 active:bg-slate-200 text-slate-800 font-bold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <i class="fa-solid fa-share-nodes text-evergreen-700"></i>
+            <span>Share Text</span>
+        </button>
+
+        <button id="mobileAddDishBtn" class="flex-[1.4] bg-cranberry-600 active:bg-cranberry-700 text-white font-bold text-sm py-2.5 px-4 rounded-xl shadow-md flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <i class="fa-solid fa-plus"></i>
+            <span>Add Dish</span>
+        </button>
+
+        <button id="mobileToggleViewBtn" class="flex-1 bg-evergreen-900 active:bg-evergreen-800 text-white font-bold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <i id="mobileToggleViewIcon" class="fa-solid fa-timeline text-gold-400"></i>
+            <span id="mobileToggleViewLabel">Timeline</span>
+        </button>
+    </nav>
+
+    <!-- Add / Edit Dish Bottom Sheet (Mobile) & Centered Modal (Desktop) -->
+    <div id="dishModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-end md:items-center justify-center p-0 md:p-4">
+        <div id="dishModalPanel" class="sheet-panel bg-white rounded-t-3xl md:rounded-2xl shadow-2xl max-w-lg w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+            
+            <!-- Mobile Drag Handle Indicator -->
+            <div class="md:hidden bg-evergreen-900 pt-2.5 pb-1 flex justify-center">
+                <div class="w-10 h-1.5 rounded-full bg-evergreen-700"></div>
+            </div>
+
+            <!-- Header -->
+            <div class="bg-evergreen-900 text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+                <h2 id="modalTitle" class="font-serif text-lg sm:text-xl flex items-center gap-2">
+                    <i class="fa-solid fa-utensils text-gold-400"></i>
+                    <span>Add Appetizer</span>
+                </h2>
+                <button id="closeModalBtn" type="button" class="text-evergreen-100 hover:text-white p-2 rounded-xl transition cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Scrollable Form Body (16px inputs prevent iOS Safari auto-zoom) -->
+            <form id="dishForm" class="p-5 space-y-4 overflow-y-auto flex-1">
+                <input type="hidden" id="dishId">
+
+                <!-- Dish Name -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Appetizer Name *</label>
+                    <input type="text" id="dishName" required placeholder="e.g., Cranberry Baked Brie" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-evergreen-600">
+                </div>
+
+                <!-- Relative / Chef with Quick Tap Chips -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Who is Making / Bringing It? *</label>
+                    <input type="text" id="dishRelative" required list="relativesList" placeholder="e.g., Aunt Sarah" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-evergreen-600">
+                    <datalist id="relativesList"></datalist>
+                    <div id="modalRelativeChips" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-2">
+                        <!-- Quick tap existing relatives -->
+                    </div>
+                </div>
+
+                <!-- Big Icon Station Picker -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600">Stations Used — Tap All That Apply *</label>
+                        <span id="selectedStationsCountBadge" class="text-[11px] font-bold text-evergreen-800 bg-evergreen-100 px-2 py-0.5 rounded-full">1 selected</span>
+                    </div>
+                    <div id="stationIconGrid" class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                        <!-- Rendered dynamically as multi-select toggle buttons -->
+                    </div>
+                    <p class="text-[11px] text-slate-500 mt-1.5">Select multiple if a dish uses more than one station at once (e.g., sear on Stovetop + finish in Oven).</p>
+                </div>
+
+                <!-- Start Time + Quick Steppers -->
+                <div class="bg-slate-50 p-3 rounded-2xl border border-slate-200/80 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-bold uppercase tracking-wider text-slate-600">Start Time *</label>
+                        <div class="flex items-center gap-1">
+                            <button type="button" data-step="-30" class="time-step-btn bg-white hover:bg-slate-100 active:bg-slate-200 border border-slate-300 text-slate-700 font-bold text-xs px-2 py-1.5 rounded-lg cursor-pointer">-30m</button>
+                            <button type="button" data-step="-15" class="time-step-btn bg-white hover:bg-slate-100 active:bg-slate-200 border border-slate-300 text-slate-700 font-bold text-xs px-2 py-1.5 rounded-lg cursor-pointer">-15m</button>
+                            <button type="button" data-step="15" class="time-step-btn bg-white hover:bg-slate-100 active:bg-slate-200 border border-slate-300 text-slate-700 font-bold text-xs px-2 py-1.5 rounded-lg cursor-pointer">+15m</button>
+                            <button type="button" data-step="30" class="time-step-btn bg-white hover:bg-slate-100 active:bg-slate-200 border border-slate-300 text-slate-700 font-bold text-xs px-2 py-1.5 rounded-lg cursor-pointer">+30m</button>
+                        </div>
+                    </div>
+                    <select id="dishStartTime" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base font-semibold focus:outline-none focus:ring-2 focus:ring-evergreen-600 bg-white">
+                        <!-- 15-min increments -->
+                    </select>
+                </div>
+
+                <!-- Duration Quick Pills -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label class="text-xs font-bold uppercase tracking-wider text-slate-600">Prep + Cook Duration *</label>
+                        <span class="text-xs font-bold text-evergreen-800 bg-evergreen-100 px-2.5 py-0.5 rounded-full">
+                            Serve: <span id="modalServeTimePreview">1:00 PM</span>
+                        </span>
+                    </div>
+                    <input type="hidden" id="dishDuration" value="30">
+                    <div id="durationPillsGrid" class="grid grid-cols-4 sm:grid-cols-6 gap-1.5">
+                        <!-- Quick duration pills -->
+                    </div>
+                </div>
+
+                <!-- Sequence / Follows Dish + 1-Tap Snap After -->
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Follows Dish (Flow Sequence)</label>
+                    <div class="flex items-center gap-2">
+                        <select id="dishAfterId" class="flex-1 min-w-0 rounded-xl border border-slate-300 px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-evergreen-600 bg-white">
+                            <option value="">None (Independent)</option>
+                        </select>
+                        <button type="button" id="snapAfterBtn" class="shrink-0 bg-gold-100 hover:bg-gold-400/40 text-evergreen-900 border border-gold-400 font-bold text-xs px-3 py-2.5 rounded-xl transition cursor-pointer" title="Set start time right when selected dish finishes">
+                            <i class="fa-solid fa-wand-magic-sparkles mr-1 text-gold-600"></i>Snap After
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Temp & Notes -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Temp / Setting</label>
+                        <input type="text" id="dishTemp" placeholder="e.g., 375°F" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-evergreen-600">
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Notes</label>
+                        <input type="text" id="dishNotes" placeholder="Serving platter, cooling time..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-evergreen-600">
+                    </div>
+                </div>
+
+                <!-- Modal Footer Actions -->
+                <div class="pt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100">
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="deleteDishBtn" class="hidden bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs px-3 py-2.5 rounded-xl transition cursor-pointer">
+                            <i class="fa-solid fa-trash-can mr-1"></i> Delete
+                        </button>
+                        <button type="button" id="duplicateDishBtn" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs px-3 py-2.5 rounded-xl transition cursor-pointer">
+                            <i class="fa-solid fa-copy mr-1"></i> Batch 2
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2 ml-auto">
+                        <button type="button" id="cancelModalBtn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancel</button>
+                        <button type="submit" class="bg-evergreen-700 hover:bg-evergreen-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold shadow transition cursor-pointer">Save Dish</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Export / Share Schedule Modal -->
+    <div id="exportModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-end md:items-center justify-center p-0 md:p-4">
+        <div class="bg-white rounded-t-3xl md:rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200">
+            <div class="bg-evergreen-900 text-white px-5 py-4 flex items-center justify-between">
+                <h2 class="font-serif text-lg sm:text-xl flex items-center gap-2">
+                    <i class="fa-solid fa-clipboard-list text-gold-400"></i>
+                    <span>Share Family Schedule</span>
+                </h2>
+                <button id="closeExportBtn" class="text-evergreen-100 hover:text-white p-1.5 rounded-lg transition cursor-pointer">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex rounded-xl bg-slate-100 p-1">
+                        <button id="groupByRelativeTab" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white shadow-xs text-evergreen-900 transition cursor-pointer">By Relative</button>
+                        <button id="groupByTimeTab" class="px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer">By Time Wave</button>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="nativeShareBtn" class="hidden bg-evergreen-700 hover:bg-evergreen-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow flex items-center gap-1.5 transition cursor-pointer">
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span>Text / Share</span>
+                        </button>
+                        <button id="copyScheduleBtn" class="bg-cranberry-600 hover:bg-cranberry-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow flex items-center gap-1.5 transition cursor-pointer">
+                            <i class="fa-solid fa-copy"></i>
+                            <span id="copyBtnText">Copy Text</span>
+                        </button>
+                    </div>
+                </div>
+
+                <textarea id="exportTextArea" readonly rows="11" class="w-full rounded-xl border border-slate-300 bg-slate-50 p-3.5 font-mono text-xs text-slate-800 focus:outline-none"></textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-20 md:bottom-5 right-4 left-4 md:left-auto bg-evergreen-900 text-white px-4 py-3 rounded-xl shadow-xl border border-gold-500/50 text-xs font-semibold flex items-center gap-2.5 transform translate-y-24 opacity-0 transition-all duration-300 z-50 pointer-events-none">
+        <i class="fa-solid fa-circle-check text-gold-400 text-base shrink-0"></i>
+        <span id="toastMessage">Saved!</span>
+    </div>
+
+    <!-- Editor Password Modal -->
+    <div id="editorPasswordModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full overflow-hidden border border-slate-200">
+            <div class="bg-evergreen-900 text-white px-5 py-4 flex items-center justify-between">
+                <h2 class="font-serif text-lg flex items-center gap-2">
+                    <i class="fa-solid fa-lock text-gold-400"></i>
+                    <span>Unlock Edit Mode</span>
+                </h2>
+                <button id="closeEditorPasswordBtn" type="button" class="text-evergreen-100 hover:text-white p-1.5 rounded-lg transition cursor-pointer" aria-label="Close">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+            <form id="editorPasswordForm" class="p-5 space-y-4">
+                <div>
+                    <label for="editorPasswordInput" class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Password</label>
+                    <input id="editorPasswordInput" type="password" autocomplete="off" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-evergreen-600" required>
+                    <p id="editorPasswordError" class="hidden text-xs font-semibold text-red-600 mt-2">Incorrect password. Please try again.</p>
+                </div>
+                <div class="flex justify-end gap-2">
+                    <button id="cancelEditorPasswordBtn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 hover:bg-slate-100 transition cursor-pointer">Cancel</button>
+                    <button type="submit" class="bg-cranberry-600 hover:bg-cranberry-500 text-white text-sm font-bold px-4 py-2.5 rounded-xl shadow transition cursor-pointer">Unlock</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Christmas Party All-Day Appetizer Timeline & Flowchart Planner
+         * Mobile-first vertical wave flowchart + full drag/resize swimlane timeline.
+         */
+
+        // --- CONFIGURATION ---
+        const START_HOUR = 12; // 12:00 PM
+        const END_HOUR = 22;   // 10:00 PM
+        const TOTAL_MINUTES = (END_HOUR - START_HOUR) * 60; // 660 minutes
+        const PIXELS_PER_MINUTE = 3; // 180px per hour, 45px per 15-min snap
+        const SNAP_MINUTES = 15;
+        const LANE_HEIGHT = 126; // px height of each swimlane
+        const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120, 180];
+
+        const STATIONS = [
+            {
+                id: 'upper_oven',
+                name: 'Upper Oven',
+                shortName: 'Upper Oven',
+                subtitle: 'Roasting, Baking, & Broiling',
+                icon: 'fa-fire-burner',
+                color: 'bg-cranberry-50 text-cranberry-700 border-cranberry-200',
+                badgeColor: 'bg-cranberry-600',
+                allowOverlap: false
+            },
+            {
+                id: 'lower_oven',
+                name: 'Lower Oven',
+                shortName: 'Lower Oven',
+                subtitle: 'Roasting, Baking, & Broiling',
+                icon: 'fa-fire-burner',
+                color: 'bg-orange-50 text-orange-800 border-orange-200',
+                badgeColor: 'bg-orange-700',
+                allowOverlap: false
+            },
+            {
+                id: 'stovetop',
+                name: 'Stovetop / Skillet',
+                shortName: 'Stovetop',
+                subtitle: 'Sautéing, Searing & Frying',
+                icon: 'fa-fire',
+                color: 'bg-amber-50 text-amber-800 border-amber-200',
+                badgeColor: 'bg-amber-600',
+                allowOverlap: false
+            },
+            {
+                id: 'crockpot',
+                name: 'Crockpot',
+                shortName: 'Crockpot',
+                subtitle: 'Simmer & Keep Warm',
+                icon: 'fa-mug-hot',
+                color: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                badgeColor: 'bg-evergreen-700',
+                allowOverlap: true
+            },
+            {
+                id: 'cold',
+                name: 'Cold / Fridge',
+                shortName: 'Cold / Fridge',
+                subtitle: 'Platters & Finger Foods',
+                icon: 'fa-snowflake',
+                color: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+                badgeColor: 'bg-indigo-600',
+                allowOverlap: true
+            }
+        ];
+
+        const RELATIVE_PALETTE = [
+            { bg: 'bg-rose-50', border: 'border-rose-300', pill: 'bg-rose-600 text-white', text: 'text-rose-900', accent: '#e11d48' },
+            { bg: 'bg-emerald-50', border: 'border-emerald-300', pill: 'bg-emerald-700 text-white', text: 'text-emerald-900', accent: '#047857' },
+            { bg: 'bg-amber-50', border: 'border-amber-300', pill: 'bg-amber-600 text-white', text: 'text-amber-900', accent: '#d97706' },
+            { bg: 'bg-sky-50', border: 'border-sky-300', pill: 'bg-sky-600 text-white', text: 'text-sky-900', accent: '#0284c7' },
+            { bg: 'bg-purple-50', border: 'border-purple-300', pill: 'bg-purple-600 text-white', text: 'text-purple-900', accent: '#7c3aed' },
+            { bg: 'bg-teal-50', border: 'border-teal-300', pill: 'bg-teal-600 text-white', text: 'text-teal-900', accent: '#0d9488' },
+            { bg: 'bg-orange-50', border: 'border-orange-300', pill: 'bg-orange-600 text-white', text: 'text-orange-900', accent: '#ea580c' },
+        ];
+
+        const SAMPLE_DISHES = [
+            {
+                id: 'd1',
+                name: 'Placeholder Dish1',
+                relative: 'Someone1',
+                stations: ['cold'],
+                startMin: 60, // :00 PM
+                duration: 45,
+                temp: 'TBD',
+                notes: 'Stuff',
+                afterId: ''
+            },
+            {
+                id: 'd2',
+                name: 'Placeholder Dish2',
+                relative: 'Someone2',
+                stations: ['crockpot'],
+                startMin: 60, // 1:00 PM
+                duration: 45,
+                temp: 'TBD',
+                notes: 'Stuff',
+                afterId: ''
+            },
+            {
+                id: 'd3',
+                name: 'Placeholder Dish3',
+                relative: 'Someone3',
+                stations: ['stovetop'],
+                startMin: 60, // 1:00 PM
+                duration: 45,
+                temp: 'TBD',
+                notes: 'Stuff',
+                afterId: ''
+            },
+            {
+                id: 'd4',
+                name: 'Placeholder Dish4',
+                relative: 'Someone4',
+                stations: ['lower_oven'],
+                startMin: 60, // 1:00 PM
+                duration: 45,
+                temp: 'TBD',
+                notes: 'Stuff',
+                afterId: ''
+            },
+            {
+                id: 'd5',
+                name: 'Placeholder Dish5',
+                relative: 'Someone5',
+                stations: ['upper_oven'],
+                startMin: 60, // 1:00 PM
+                duration: 45,
+                temp: 'TBD',
+                notes: 'Stuff',
+                afterId: ''
+            }
+            
+        ];
+
+        // --- APPLICATION STATE ---
+        let dishes = [];
+        let modalSelectedStations = ['upper_oven'];
+        let selectedRelativeFilter = 'ALL';
+        let activeView = 'FLOW'; // 'FLOW' (mobile default) or 'GRID' (timeline)
+        let flowGroupBy = 'TIME'; // 'TIME' or 'STATION'
+        let showFlowArrows = true;
+        let isLinkMode = false;
+        let linkSourceDishId = null;
+        let selectedGridDishId = null;
+        let exportGroupMode = 'RELATIVE';
+        let isPublishMode = false;
+        const EDITOR_PASSWORD = 'Santa2026';
+        let editorUnlocked = false;
+
+        function setPublishMode(enabled, persist = true) {
+            if (enabled) {
+                editorUnlocked = false;
+                localStorage.removeItem('xmas_appetizer_editor_unlocked');
+            }
+
+            if (!enabled && !editorUnlocked) {
+                enabled = true;
+            }
+
+            isPublishMode = enabled;
+
+            if (persist) {
+                localStorage.setItem('xmas_appetizer_publish_mode', enabled ? 'true' : 'false');
+            }
+
+            const publishBtn = document.getElementById('publishModeBtn');
+            const separator = document.getElementById('publishModeSeparator');
+            const resetClearSeparator = document.getElementById('resetClearSeparator');
+            const resetBtn = document.getElementById('resetSampleBtn');
+            const clearBtn = document.getElementById('clearAllBtn');
+            const addBtn = document.getElementById('addDishBtn');
+            const mobileAddBtn = document.getElementById('mobileAddDishBtn');
+            const linkBtn = document.getElementById('linkModeBtn');
+            const gridSelectedBar = document.getElementById('gridSelectedBar');
+
+            publishBtn.textContent = enabled ? 'Unlock Edit Mode' : 'Publish View';
+            publishBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+            publishBtn.className = enabled
+                ? 'bg-gold-500 text-evergreen-900 font-bold px-2.5 py-1 rounded-lg transition cursor-pointer'
+                : 'hover:text-gold-400 underline decoration-dotted transition cursor-pointer';
+
+            [resetBtn, clearBtn, separator, resetClearSeparator].forEach(el => el.classList.toggle('hidden', enabled));
+            [addBtn, linkBtn, mobileAddBtn].forEach(el => el.classList.toggle('hidden', enabled));
+
+            if (enabled) {
+                isLinkMode = false;
+                linkSourceDishId = null;
+                document.getElementById('linkBanner').classList.add('hidden');
+                gridSelectedBar.classList.add('hidden');
+                closeDishModal();
+                showToast('Publish View enabled — editing controls are hidden');
+            } else {
+                showToast('Edit Mode enabled');
+            }
+
+            renderAll();
+        }
+
+        function requestEditorUnlock() {
+            if (editorUnlocked) {
+                setPublishMode(false);
+                return;
+            }
+
+            const modal = document.getElementById('editorPasswordModal');
+            const input = document.getElementById('editorPasswordInput');
+            const error = document.getElementById('editorPasswordError');
+
+            input.value = '';
+            error.classList.add('hidden');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            window.setTimeout(() => input.focus(), 50);
+        }
+
+        function closeEditorPasswordModal() {
+            const modal = document.getElementById('editorPasswordModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // --- STORAGE ---
+        function saveToStorage() {
+            localStorage.setItem('xmas_appetizer_flowchart_v1', JSON.stringify(dishes));
+        }
+
+        function loadFromStorage() {
+            const saved = localStorage.getItem('xmas_appetizer_flowchart_v1');
+            if (saved !== null) {
+                try {
+                    const parsed = JSON.parse(saved);
+                    if (Array.isArray(parsed)) {
+                        // Migrate legacy station IDs ('oven' -> 'upper_oven', 'airfryer' -> 'lower_oven')
+                        const validIds = new Set(STATIONS.map(s => s.id));
+                        const mapLegacyStation = (st) => {
+                            if (st === 'oven') return 'upper_oven';
+                            if (st === 'airfryer') return 'lower_oven';
+                            return validIds.has(st) ? st : 'upper_oven';
+                        };
+
+                        dishes = parsed.map(d => {
+                            const rawStations = Array.isArray(d.stations) && d.stations.length > 0
+                                ? d.stations
+                                : (d.station ? [d.station] : ['upper_oven']);
+                            const normalizedStations = [...new Set(rawStations.map(mapLegacyStation))];
+                            const { station, ...rest } = d;
+                            return { ...rest, stations: normalizedStations };
+                        });
+                        saveToStorage();
+                        return;
+                    }
+                } catch (e) {
+                    console.error('Failed to load saved schedule', e);
+                }
+            }
+            dishes = JSON.parse(JSON.stringify(SAMPLE_DISHES));
+            saveToStorage();
+        }
+
+        // --- TIME & COLOR HELPERS ---
+        function formatMinutesToTime(minsFromStart) {
+            const totalMins = START_HOUR * 60 + minsFromStart;
+            const hrs24 = Math.floor(totalMins / 60) % 24;
+            const mins = totalMins % 60;
+            const period = hrs24 >= 12 ? 'PM' : 'AM';
+            const hrs12 = hrs24 % 12 === 0 ? 12 : hrs24 % 12;
+            return `${hrs12}:${mins.toString().padStart(2, '0')} ${period}`;
+        }
+
+        function getRelativeStyle(relativeName) {
+            const clean = (relativeName || 'Guest').trim();
+            let hash = 0;
+            for (let i = 0; i < clean.length; i++) {
+                hash = clean.charCodeAt(i) + ((hash << 5) - hash);
+            }
+            return RELATIVE_PALETTE[Math.abs(hash) % RELATIVE_PALETTE.length];
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = msg;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 2600);
+        }
+
+        // --- INITIALIZE STATIC UI CONTROLS ---
+        function initStaticUI() {
+            // Time Axis Header (11 AM to 10 PM)
+            const timeAxis = document.getElementById('timeAxisHeader');
+            timeAxis.innerHTML = '';
+            for (let h = START_HOUR; h < END_HOUR; h++) {
+                const hourBlock = document.createElement('div');
+                hourBlock.className = 'shrink-0 border-r border-slate-200 relative flex items-center justify-between px-2 text-xs font-bold text-slate-700';
+                hourBlock.style.width = `${60 * PIXELS_PER_MINUTE}px`;
+                const period = h >= 12 ? 'PM' : 'AM';
+                const h12 = h % 12 === 0 ? 12 : h % 12;
+                hourBlock.innerHTML = `
+                    <span>${h12}:00 ${period}</span>
+                    <span class="text-[10px] font-normal text-slate-400">:30</span>
+                `;
+                timeAxis.appendChild(hourBlock);
+            }
+
+            // Start Time Select Options (15-min intervals)
+            const startTimeSelect = document.getElementById('dishStartTime');
+            startTimeSelect.innerHTML = '';
+            for (let m = 0; m <= TOTAL_MINUTES - 15; m += 15) {
+                const opt = document.createElement('option');
+                opt.value = m;
+                opt.textContent = formatMinutesToTime(m);
+                startTimeSelect.appendChild(opt);
+            }
+
+            // Station Multi-Select Toggle Grid
+            const stationGrid = document.getElementById('stationIconGrid');
+            stationGrid.innerHTML = STATIONS.map(s => `
+                <button type="button" data-station="${s.id}" aria-pressed="false" class="station-choice-btn relative flex flex-col items-center justify-center p-2.5 rounded-xl border-2 border-slate-200 bg-white text-slate-700 hover:border-evergreen-600 transition cursor-pointer">
+                    <span class="station-check hidden absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-evergreen-700 text-white text-[9px] flex items-center justify-center shadow-2xs">
+                        <i class="fa-solid fa-check"></i>
+                    </span>
+                    <span class="w-7 h-7 rounded-lg ${s.badgeColor} text-white flex items-center justify-center text-xs mb-1">
+                        <i class="fa-solid ${s.icon}"></i>
+                    </span>
+                    <span class="text-[11px] font-bold text-center leading-tight">${s.shortName}</span>
+                </button>
+            `).join('');
+
+            document.querySelectorAll('.station-choice-btn').forEach(btn => {
+                btn.addEventListener('click', () => toggleModalStation(btn.dataset.station));
+            });
+
+            // Duration Pills Grid
+            const durGrid = document.getElementById('durationPillsGrid');
+            durGrid.innerHTML = DURATION_OPTIONS.map(mins => `
+                <button type="button" data-dur="${mins}" class="dur-pill-btn py-2 px-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700 hover:border-evergreen-600 transition cursor-pointer">
+                    ${mins >= 60 ? `${mins / 60}h` : `${mins}m`}
+                </button>
+            `).join('');
+
+            document.querySelectorAll('.dur-pill-btn').forEach(btn => {
+                btn.addEventListener('click', () => selectModalDuration(parseInt(btn.dataset.dur, 10)));
+            });
+
+            // Native share support check
+            if (navigator.share) {
+                document.getElementById('nativeShareBtn').classList.remove('hidden');
+            }
+        }
+
+        function setModalStations(stationIds) {
+            const validIds = stationIds.filter(id => STATIONS.some(s => s.id === id));
+            modalSelectedStations = validIds.length > 0 ? [...new Set(validIds)] : ['upper_oven'];
+            syncModalStationButtons();
+        }
+
+        function toggleModalStation(stationId) {
+            if (modalSelectedStations.includes(stationId)) {
+                if (modalSelectedStations.length === 1) {
+                    showToast('At least 1 kitchen station is required');
+                    return;
+                }
+                modalSelectedStations = modalSelectedStations.filter(id => id !== stationId);
+            } else {
+                modalSelectedStations = [...modalSelectedStations, stationId];
+            }
+            syncModalStationButtons();
+        }
+
+        function syncModalStationButtons() {
+            const badge = document.getElementById('selectedStationsCountBadge');
+            if (badge) {
+                badge.textContent = modalSelectedStations.length === 1
+                    ? '1 station'
+                    : `${modalSelectedStations.length} stations`;
+            }
+
+            document.querySelectorAll('.station-choice-btn').forEach(btn => {
+                const isSelected = modalSelectedStations.includes(btn.dataset.station);
+                const checkEl = btn.querySelector('.station-check');
+                btn.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
+                btn.classList.toggle('border-evergreen-700', isSelected);
+                btn.classList.toggle('bg-evergreen-50', isSelected);
+                btn.classList.toggle('ring-2', isSelected);
+                btn.classList.toggle('ring-evergreen-600/30', isSelected);
+                btn.classList.toggle('border-slate-200', !isSelected);
+                btn.classList.toggle('bg-white', !isSelected);
+                if (checkEl) {
+                    checkEl.classList.toggle('hidden', !isSelected);
+                }
+            });
+        }
+
+        function selectModalDuration(mins) {
+            document.getElementById('dishDuration').value = mins;
+            document.querySelectorAll('.dur-pill-btn').forEach(btn => {
+                const active = parseInt(btn.dataset.dur, 10) === mins;
+                btn.classList.toggle('bg-evergreen-800', active);
+                btn.classList.toggle('text-white', active);
+                btn.classList.toggle('border-evergreen-800', active);
+                btn.classList.toggle('bg-white', !active);
+                btn.classList.toggle('text-slate-700', !active);
+            });
+            updateServePreview();
+        }
+
+        // --- COLLISION DETECTION (Per-Station Multi-Station Aware) ---
+        function detectCollisions() {
+            // Maps dishId -> Set of conflicting station IDs for that dish
+            const conflictsByDish = new Map();
+
+            const recordConflict = (dishId, stationId) => {
+                if (!conflictsByDish.has(dishId)) {
+                    conflictsByDish.set(dishId, new Set());
+                }
+                conflictsByDish.get(dishId).add(stationId);
+            };
+
+            STATIONS.forEach(station => {
+                // Ignore Fridge/Cold overlap; check Oven, Stovetop, Air Fryer, Crockpot
+                if (station.allowOverlap && station.id === 'cold') return;
+
+                const laneDishes = dishes.filter(d => d.stations.includes(station.id));
+                for (let i = 0; i < laneDishes.length; i++) {
+                    for (let j = i + 1; j < laneDishes.length; j++) {
+                        const a = laneDishes[i];
+                        const b = laneDishes[j];
+                        const aEnd = a.startMin + a.duration;
+                        const bEnd = b.startMin + b.duration;
+
+                        if (a.startMin < bEnd && b.startMin < aEnd) {
+                            recordConflict(a.id, station.id);
+                            recordConflict(b.id, station.id);
+                        }
+                    }
+                }
+            });
+
+            return conflictsByDish;
+        }
+
+        // --- VIEW SWITCHING ---
+        function setActiveView(view) {
+            activeView = view;
+            const flowView = document.getElementById('mobileFlowView');
+            const gridView = document.getElementById('timelineGridView');
+            const flowBtn = document.getElementById('viewFlowBtn');
+            const gridBtn = document.getElementById('viewGridBtn');
+            const flowGroupControls = document.getElementById('flowGroupControls');
+            const mobileIcon = document.getElementById('mobileToggleViewIcon');
+            const mobileLabel = document.getElementById('mobileToggleViewLabel');
+
+            if (view === 'FLOW') {
+                flowView.classList.remove('hidden');
+                gridView.classList.add('hidden');
+                gridView.classList.remove('flex');
+                flowGroupControls.classList.remove('hidden');
+
+                flowBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer bg-gold-500 text-evergreen-900 shadow-xs';
+                gridBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer text-evergreen-100 hover:text-white';
+
+                mobileIcon.className = 'fa-solid fa-timeline text-gold-400';
+                mobileLabel.textContent = 'Timeline';
+            } else {
+                flowView.classList.add('hidden');
+                gridView.classList.remove('hidden');
+                gridView.classList.add('flex');
+                flowGroupControls.classList.add('hidden');
+
+                gridBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer bg-gold-500 text-evergreen-900 shadow-xs';
+                flowBtn.className = 'px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition cursor-pointer text-evergreen-100 hover:text-white';
+
+                mobileIcon.className = 'fa-solid fa-list-check text-gold-400';
+                mobileLabel.textContent = 'Flow List';
+            }
+            renderAll();
+        }
+
+        function updateRelativeFilters() {
+            const container = document.getElementById('relativePills');
+            const datalist = document.getElementById('relativesList');
+            const relatives = [...new Set(dishes.map(d => d.relative.trim()))].filter(Boolean).sort();
+
+            if (selectedRelativeFilter !== 'ALL' && !relatives.includes(selectedRelativeFilter)) {
+                selectedRelativeFilter = 'ALL';
+            }
+
+            datalist.innerHTML = relatives.map(r => `<option value="${r}">`).join('');
+
+            const allActive = selectedRelativeFilter === 'ALL';
+            let html = `
+                <button data-rel="ALL" class="rel-filter-btn shrink-0 px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${allActive ? 'bg-evergreen-900 text-white shadow-2xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}">
+                    All (${dishes.length})
+                </button>
+            `;
+
+            relatives.forEach(rel => {
+                const count = dishes.filter(d => d.relative === rel).length;
+                const active = selectedRelativeFilter === rel;
+                const style = getRelativeStyle(rel);
+                html += `
+                    <button data-rel="${rel}" class="rel-filter-btn shrink-0 px-3 py-1 rounded-full text-xs font-bold transition cursor-pointer ${active ? `${style.pill} shadow-2xs` : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
+                        ${rel} (${count})
+                    </button>
+                `;
+            });
+
+            container.innerHTML = html;
+            document.querySelectorAll('.rel-filter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selectedRelativeFilter = btn.dataset.rel;
+                    renderAll();
+                });
+            });
+        }
+
+        function updateGridSelectionBar() {
+            const bar = document.getElementById('gridSelectedBar');
+            const dish = dishes.find(d => d.id === selectedGridDishId);
+            if (!dish) {
+                bar.classList.add('hidden');
+                return;
+            }
+            bar.classList.remove('hidden');
+            document.getElementById('gridSelectedTitle').textContent = `${dish.name} (${dish.relative})`;
+            document.getElementById('gridSelectedTime').textContent = `${formatMinutesToTime(dish.startMin)} – ${formatMinutesToTime(dish.startMin + dish.duration)}`;
+        }
+
+        // --- MAIN RENDER ---
+        function renderAll() {
+            updateRelativeFilters();
+            const conflictsByDish = detectCollisions();
+            updateStatusHeader(conflictsByDish);
+
+            if (activeView === 'FLOW') {
+                renderMobileFlowView(conflictsByDish);
+            } else {
+                renderSwimlanes(conflictsByDish);
+                renderDependencyArrows();
+                updateGridSelectionBar();
+            }
+        }
+
+        function updateStatusHeader(conflictsByDish) {
+            document.getElementById('dishCountBadge').textContent = dishes.length;
+            const summary = document.getElementById('conflictSummary');
+            const countText = document.getElementById('conflictCountText');
+            const totalConflictDishes = conflictsByDish.size;
+
+            if (totalConflictDishes > 0) {
+                summary.classList.remove('hidden');
+                countText.textContent = totalConflictDishes;
+            } else {
+                summary.classList.add('hidden');
+            }
+        }
+
+        function getFilteredDishes() {
+            if (selectedRelativeFilter === 'ALL') return [...dishes];
+            return dishes.filter(d => d.relative === selectedRelativeFilter);
+        }
+
+        function nudgeDishTime(dishId, deltaMins) {
+            if (isPublishMode) {
+                showToast('Exit Publish View to edit the schedule');
+                return;
+            }
+            const dish = dishes.find(d => d.id === dishId);
+            if (!dish) return;
+            dish.startMin = Math.max(0, Math.min(TOTAL_MINUTES - dish.duration, dish.startMin + deltaMins));
+            saveToStorage();
+            renderAll();
+        }
+
+        // --- VIEW 1: VERTICAL FLOW LIST ---
+        function renderMobileFlowView(conflictsByDish) {
+            const container = document.getElementById('flowCardsContainer');
+            const filtered = getFilteredDishes();
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center space-y-2">
+                        <i class="fa-solid fa-plate-wheat text-3xl text-slate-300"></i>
+                        <p class="text-sm font-bold text-slate-700">No appetizers match this filter</p>
+                        <p class="text-xs text-slate-500">Tap "Add Dish" below or switch the Chef filter above.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            let groups = [];
+            if (flowGroupBy === 'TIME') {
+                const sorted = [...filtered].sort((a, b) => a.startMin - b.startMin || a.name.localeCompare(b.name));
+                const map = new Map();
+                sorted.forEach(d => {
+                    const hr = Math.floor((START_HOUR * 60 + d.startMin) / 60);
+                    const key = `${hr}`;
+                    if (!map.has(key)) {
+                        const period = hr >= 12 ? 'PM' : 'AM';
+                        const h12 = hr % 12 === 0 ? 12 : hr % 12;
+                        map.set(key, { title: `${h12}:00 ${period} Wave`, icon: 'fa-clock', items: [] });
+                    }
+                    map.get(key).items.push(d);
+                });
+                groups = Array.from(map.values());
+            } else {
+                STATIONS.forEach(station => {
+                    const items = filtered
+                        .filter(d => d.stations.includes(station.id))
+                        .sort((a, b) => a.startMin - b.startMin);
+                    if (items.length > 0) {
+                        groups.push({ title: station.name, icon: station.icon, items });
+                    }
+                });
+            }
+
+            container.innerHTML = groups.map((group, gIdx) => `
+                <div class="space-y-2">
+                    <div class="flex items-center gap-2 px-1 pt-1">
+                        <span class="w-6 h-6 rounded-lg bg-evergreen-800 text-gold-400 flex items-center justify-center text-xs shadow-2xs">
+                            <i class="fa-solid ${group.icon}"></i>
+                        </span>
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-evergreen-900">${group.title}</h3>
+                        <span class="text-[11px] font-semibold text-slate-400">(${group.items.length})</span>
+                    </div>
+                    <div class="space-y-2">
+                        ${group.items.map(dish => {
+                            const relativeStyle = getRelativeStyle(dish.relative);
+                            const stationStyle = dish.stations
+                                .map(stId => STATIONS.find(s => s.id === stId))
+                                .find(Boolean) || STATIONS[0];
+                            const dishConflicts = conflictsByDish.get(dish.id) || new Set();
+                            const hasConflict = dishConflicts.size > 0;
+                            const parent = dish.afterId ? dishes.find(x => x.id === dish.afterId) : null;
+
+                            const stationBadges = dish.stations.map(stId => {
+                                const st = STATIONS.find(s => s.id === stId);
+                                if (!st) return '';
+                                const isStConflict = dishConflicts.has(stId);
+                                return `
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold ${isStConflict ? 'bg-red-600 text-white animate-pulse' : st.color + ' border'}">
+                                        <i class="fa-solid ${st.icon} text-[10px]"></i>
+                                        <span>${st.shortName}${isStConflict ? ' Overlap' : ''}</span>
+                                    </span>
+                                `;
+                            }).join('');
+
+                            return `
+                                <div data-dish-id="${dish.id}" class="flow-dish-card rounded-2xl border-2 ${stationStyle.color} ${hasConflict ? 'border-red-400 collision-warning' : 'shadow-xs'} p-3.5 shadow-xs hover:shadow-md transition cursor-pointer">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                                                <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${relativeStyle.pill}">${dish.relative}</span>
+                                                <span class="text-xs font-bold text-evergreen-900 bg-white/80 border border-evergreen-200 px-2 py-0.5 rounded-md">
+                                                    ${formatMinutesToTime(dish.startMin)} – ${formatMinutesToTime(dish.startMin + dish.duration)}
+                                                </span>
+                                                ${dish.temp ? `<span class="text-[11px] font-semibold text-slate-600 bg-white/80 px-2 py-0.5 rounded-md">${dish.temp}</span>` : ''}
+                                            </div>
+                                            <h4 class="text-sm sm:text-base font-bold text-slate-900 leading-snug">${dish.name}</h4>
+                                            ${dish.notes ? `<p class="text-xs text-slate-600 mt-0.5 line-clamp-2">${dish.notes}</p>` : ''}
+                                        </div>
+
+                                        <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                                            ${isPublishMode ? '' : `
+                                            <button type="button" data-nudge="-15" data-id="${dish.id}" class="flow-nudge-btn px-2 py-1.5 rounded-lg bg-white/80 hover:bg-white active:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer" title="Move 15 mins earlier">
+                                                <i class="fa-solid fa-caret-left"></i> 15m
+                                            </button>
+                                            <button type="button" data-nudge="15" data-id="${dish.id}" class="flow-nudge-btn px-2 py-1.5 rounded-lg bg-white/80 hover:bg-white active:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer" title="Move 15 mins later">
+                                                15m <i class="fa-solid fa-caret-right"></i>
+                                            </button>`}
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-2.5 pt-2 border-t border-slate-900/10 flex flex-wrap items-center justify-between gap-1.5">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            ${stationBadges}
+                                        </div>
+                                        ${parent ? `
+                                            <span class="text-[11px] font-semibold text-gold-600 flex items-center gap-1">
+                                                <i class="fa-solid fa-turn-up rotate-90"></i> After ${parent.name}
+                                            </span>
+                                        ` : ''}
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                    ${gIdx < groups.length - 1 ? `
+                        <div class="flex justify-center py-0.5 text-slate-300">
+                            <i class="fa-solid fa-arrow-down text-xs"></i>
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+
+            container.querySelectorAll('.flow-dish-card').forEach(card => {
+                card.addEventListener('click', () => {
+                    if (isPublishMode) return;
+                    const dish = dishes.find(d => d.id === card.dataset.dishId);
+                    if (dish) openDishModal(dish);
+                });
+            });
+
+            container.querySelectorAll('.flow-nudge-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    nudgeDishTime(btn.dataset.id, parseInt(btn.dataset.nudge, 10));
+                });
+            });
+        }
+
+        // --- VIEW 2: SWIMLANE TIMELINE GRID ---
+        function renderSwimlanes(conflictsByDish) {
+            const container = document.getElementById('swimlanesContainer');
+            const svg = document.getElementById('dependencySvg');
+            const totalLaneHeight = STATIONS.length * LANE_HEIGHT;
+            svg.setAttribute('height', totalLaneHeight);
+
+            container.style.height = `${totalLaneHeight}px`;
+            container.className = 'relative block divide-y divide-slate-200';
+
+            container.innerHTML = STATIONS.map(station => {
+                const laneDishes = dishes.filter(d => d.stations.includes(station.id));
+                return `
+                    <div class="flex relative w-full shrink-0" style="height: ${LANE_HEIGHT}px;" data-station-lane="${station.id}">
+                        <div class="sticky left-0 z-20 w-[150px] sm:w-[210px] shrink-0 bg-white border-r border-slate-200 p-2.5 sm:p-3.5 flex flex-col justify-center">
+                            <div class="flex items-center gap-2">
+                                <span class="w-7 h-7 rounded-lg ${station.badgeColor} text-white flex items-center justify-center text-xs shrink-0 shadow-2xs">
+                                    <i class="fa-solid ${station.icon}"></i>
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="text-xs sm:text-sm font-bold text-slate-800 truncate">${station.name}</div>
+                                    <div class="hidden sm:block text-[10px] text-slate-400 truncate">${station.subtitle}</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="relative flex-1 timeline-grid-bg timeline-grid-sub" data-lane-track="${station.id}">
+                            ${laneDishes.map(dish => {
+                                const relativeStyle = getRelativeStyle(dish.relative);
+                                const stationStyle = station;
+                                const leftPx = dish.startMin * PIXELS_PER_MINUTE;
+                                const widthPx = Math.max(45, dish.duration * PIXELS_PER_MINUTE);
+                                const isDimmed = selectedRelativeFilter !== 'ALL' && dish.relative !== selectedRelativeFilter;
+                                const dishConflicts = conflictsByDish.get(dish.id) || new Set();
+                                const isConflict = dishConflicts.has(station.id);
+                                const isSelected = selectedGridDishId === dish.id;
+                                const isLinkSrc = linkSourceDishId === dish.id;
+                                const multiCount = dish.stations.length;
+
+                                return `
+                                    <div
+                                        data-dish-id="${dish.id}"
+                                        data-lane-station="${station.id}"
+                                        style="left: ${leftPx}px; width: ${widthPx}px; top: 10px; height: ${LANE_HEIGHT - 20}px;"
+                                        class="dish-card absolute rounded-xl border-2 ${isConflict ? 'border-red-500 collision-warning' : (isSelected || isLinkSrc ? 'border-evergreen-800 ring-2 ring-gold-400' : stationStyle.color)} ${stationStyle.color} p-2 shadow-xs cursor-grab flex flex-col justify-between overflow-hidden ${isDimmed ? 'opacity-30' : ''}"
+                                    >
+                                        <div class="flex items-center justify-between gap-1 min-w-0">
+                                            <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold ${relativeStyle.pill} truncate">${dish.relative}</span>
+                                            <div class="flex items-center gap-1 shrink-0">
+                                                ${multiCount > 1 ? `<span class="bg-evergreen-900 text-gold-400 text-[9px] font-bold px-1.5 py-0.5 rounded-md"><i class="fa-solid fa-link"></i> ${multiCount}</span>` : ''}
+                                                ${isConflict ? `<span class="bg-red-600 text-white text-[9px] font-bold px-1.5 py-0.5 rounded-md">Overlap</span>` : ''}
+                                            </div>
+                                        </div>
+
+                                        <div class="text-xs font-bold leading-tight line-clamp-2 my-0.5">${dish.name}</div>
+
+                                        <div class="flex items-center justify-between text-[10px] font-semibold opacity-80">
+                                            <span class="truncate">${formatMinutesToTime(dish.startMin)}</span>
+                                            ${dish.temp ? `<span class="truncate ml-1">${dish.temp}</span>` : ''}
+                                        </div>
+
+                                        <div data-resize-id="${dish.id}" class="resize-handle absolute top-0 right-0 bottom-0 w-2.5 hover:bg-slate-900/10 flex items-center justify-center" title="Drag right edge to resize duration">
+                                            <div class="w-0.5 h-5 bg-slate-500/50 rounded-full"></div>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            attachTimelineInteractions();
+        }
+
+        function attachTimelineInteractions() {
+            document.querySelectorAll('.dish-card').forEach(card => {
+                card.addEventListener('pointerdown', (e) => {
+                    if (isPublishMode) return;
+                    if (e.target.closest('.resize-handle')) return;
+                    e.stopPropagation();
+
+                    const dishId = card.dataset.dishId;
+                    const originStationId = card.dataset.laneStation;
+                    const dish = dishes.find(d => d.id === dishId);
+                    if (!dish) return;
+
+                    const startX = e.clientX;
+                    const startY = e.clientY;
+                    const origStartMin = dish.startMin;
+                    let moved = false;
+                    let targetStationId = originStationId;
+
+                    card.setPointerCapture(e.pointerId);
+
+                    const onMove = (ev) => {
+                        const dx = ev.clientX - startX;
+                        const dy = ev.clientY - startY;
+                        if (!moved && Math.hypot(dx, dy) > 5) {
+                            moved = true;
+                            card.classList.add('dragging');
+                        }
+                        if (!moved) return;
+
+                        const deltaMins = Math.round((dx / PIXELS_PER_MINUTE) / SNAP_MINUTES) * SNAP_MINUTES;
+                        dish.startMin = Math.max(0, Math.min(TOTAL_MINUTES - dish.duration, origStartMin + deltaMins));
+
+                        const laneOffset = Math.round(dy / LANE_HEIGHT);
+                        const originIdx = STATIONS.findIndex(s => s.id === originStationId);
+                        const newIdx = Math.max(0, Math.min(STATIONS.length - 1, originIdx + laneOffset));
+                        targetStationId = STATIONS[newIdx].id;
+
+                        // Move all cards belonging to this dish horizontally in real time
+                        document.querySelectorAll(`.dish-card[data-dish-id="${dishId}"]`).forEach(el => {
+                            el.style.left = `${dish.startMin * PIXELS_PER_MINUTE}px`;
+                        });
+                    };
+
+                    const onUp = (ev) => {
+                        card.releasePointerCapture(ev.pointerId);
+                        card.removeEventListener('pointermove', onMove);
+                        card.removeEventListener('pointerup', onUp);
+                        card.classList.remove('dragging');
+
+                        if (!moved) {
+                            handleCardClick(dish);
+                            return;
+                        }
+
+                        if (targetStationId !== originStationId) {
+                            const updated = dish.stations.map(s => s === originStationId ? targetStationId : s);
+                            dish.stations = [...new Set(updated)];
+                        }
+
+                        selectedGridDishId = dish.id;
+                        saveToStorage();
+                        renderAll();
+                    };
+
+                    card.addEventListener('pointermove', onMove);
+                    card.addEventListener('pointerup', onUp);
+                });
+            });
+
+            document.querySelectorAll('.resize-handle').forEach(handle => {
+                handle.addEventListener('pointerdown', (e) => {
+                    e.stopPropagation();
+                    const dishId = handle.dataset.resizeId;
+                    const dish = dishes.find(d => d.id === dishId);
+                    if (!dish) return;
+
+                    const startX = e.clientX;
+                    const origDuration = dish.duration;
+                    handle.setPointerCapture(e.pointerId);
+
+                    const onMove = (ev) => {
+                        const dx = ev.clientX - startX;
+                        const deltaMins = Math.round((dx / PIXELS_PER_MINUTE) / SNAP_MINUTES) * SNAP_MINUTES;
+                        dish.duration = Math.max(15, Math.min(TOTAL_MINUTES - dish.startMin, origDuration + deltaMins));
+
+                        document.querySelectorAll(`.dish-card[data-dish-id="${dishId}"]`).forEach(el => {
+                            el.style.width = `${dish.duration * PIXELS_PER_MINUTE}px`;
+                        });
+                    };
+
+                    const onUp = (ev) => {
+                        handle.releasePointerCapture(ev.pointerId);
+                        handle.removeEventListener('pointermove', onMove);
+                        handle.removeEventListener('pointerup', onUp);
+                        saveToStorage();
+                        renderAll();
+                    };
+
+                    handle.addEventListener('pointermove', onMove);
+                    handle.addEventListener('pointerup', onUp);
+                });
+            });
+        }
+
+        function handleCardClick(dish) {
+            if (isPublishMode) return;
+
+            if (isLinkMode) {
+                if (!linkSourceDishId) {
+                    linkSourceDishId = dish.id;
+                    renderAll();
+                    showToast(`Selected "${dish.name}". Now tap the dish that follows it.`);
+                } else if (linkSourceDishId === dish.id) {
+                    linkSourceDishId = null;
+                    renderAll();
+                } else {
+                    dish.afterId = linkSourceDishId;
+                    const parent = dishes.find(d => d.id === linkSourceDishId);
+                    isLinkMode = false;
+                    linkSourceDishId = null;
+                    document.getElementById('linkBanner').classList.add('hidden');
+                    document.getElementById('linkModeBtn').classList.remove('ring-2', 'ring-gold-400');
+                    saveToStorage();
+                    renderAll();
+                    showToast(`Connected "${parent ? parent.name : 'Dish'}" → "${dish.name}"`);
+                }
+                return;
+            }
+
+            if (selectedGridDishId === dish.id) {
+                openDishModal(dish);
+            } else {
+                selectedGridDishId = dish.id;
+                renderAll();
+            }
+        }
+
+        // --- SVG FLOWCHART ARROWS ---
+        function renderDependencyArrows() {
+            const group = document.getElementById('arrowsGroup');
+            if (!group) return;
+            group.innerHTML = '';
+            if (!showFlowArrows) return;
+
+            dishes.forEach(child => {
+                if (!child.afterId) return;
+                const parent = dishes.find(d => d.id === child.afterId);
+                if (!parent) return;
+
+                const parentLaneIdx = STATIONS.findIndex(s => s.id === parent.stations[0]);
+                const childLaneIdx = STATIONS.findIndex(s => s.id === child.stations[0]);
+                if (parentLaneIdx === -1 || childLaneIdx === -1) return;
+
+
+
+                const x1 = (parent.startMin + parent.duration) * PIXELS_PER_MINUTE;
+                const y1 = parentLaneIdx * LANE_HEIGHT + LANE_HEIGHT / 2;
+                const x2 = child.startMin * PIXELS_PER_MINUTE;
+                const y2 = childLaneIdx * LANE_HEIGHT + LANE_HEIGHT / 2;
+
+                const isHighlighted = selectedGridDishId === parent.id || selectedGridDishId === child.id;
+                const cx = Math.max(24, Math.abs(x2 - x1) * 0.45);
+                const d = `M ${x1} ${y1} C ${x1 + cx} ${y1}, ${x2 - cx} ${y2}, ${x2} ${y2}`;
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', d);
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke', isHighlighted ? '#c82841' : '#d49e2a');
+                path.setAttribute('stroke-width', isHighlighted ? '2.5' : '2');
+                path.setAttribute('stroke-dasharray', isHighlighted ? 'none' : '5,3');
+                path.setAttribute('marker-end', isHighlighted ? 'url(#arrowhead-active)' : 'url(#arrowhead)');
+                group.appendChild(path);
+            });
+        }
+
+        // --- ADD / EDIT DISH MODAL ---
+        function updateServePreview() {
+            const start = parseInt(document.getElementById('dishStartTime').value || '60', 10);
+            const dur = parseInt(document.getElementById('dishDuration').value || '30', 10);
+            document.getElementById('modalServeTimePreview').textContent = formatMinutesToTime(start + dur);
+        }
+
+        function openDishModal(dish = null) {
+            if (isPublishMode) {
+                showToast('Exit Publish View to edit dishes');
+                return;
+            }
+            const modal = document.getElementById('dishModal');
+            const titleEl = document.getElementById('modalTitle').querySelector('span');
+            const deleteBtn = document.getElementById('deleteDishBtn');
+            const dupBtn = document.getElementById('duplicateDishBtn');
+
+            // Populate quick relative chips
+            const relatives = [...new Set(dishes.map(d => d.relative.trim()))].filter(Boolean).sort();
+            const chipsContainer = document.getElementById('modalRelativeChips');
+            chipsContainer.innerHTML = relatives.map(rel => `
+                <button type="button" data-rel-chip="${rel}" class="shrink-0 px-2.5 py-1 rounded-full bg-slate-100 hover:bg-evergreen-100 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                    ${rel}
+                </button>
+            `).join('');
+            chipsContainer.querySelectorAll('[data-rel-chip]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.getElementById('dishRelative').value = btn.dataset.relChip;
+                });
+            });
+
+            // Populate Follows Dish dropdown
+            const afterSelect = document.getElementById('dishAfterId');
+            const otherDishes = dishes.filter(d => !dish || d.id !== dish.id).sort((a, b) => a.startMin - b.startMin);
+            afterSelect.innerHTML = `<option value="">None (Independent)</option>` + otherDishes.map(d => `
+                <option value="${d.id}">${d.name} (${formatMinutesToTime(d.startMin + d.duration)})</option>
+            `).join('');
+
+            if (dish) {
+                titleEl.textContent = 'Edit Appetizer';
+                document.getElementById('dishId').value = dish.id;
+                document.getElementById('dishName').value = dish.name;
+                document.getElementById('dishRelative').value = dish.relative;
+                setModalStations(dish.stations);
+                document.getElementById('dishStartTime').value = dish.startMin;
+                selectModalDuration(dish.duration);
+                document.getElementById('dishAfterId').value = dish.afterId || '';
+                document.getElementById('dishTemp').value = dish.temp || '';
+                document.getElementById('dishNotes').value = dish.notes || '';
+                deleteBtn.classList.remove('hidden');
+                dupBtn.classList.remove('hidden');
+            } else {
+                titleEl.textContent = 'Add Appetizer';
+                document.getElementById('dishId').value = '';
+                document.getElementById('dishName').value = '';
+                document.getElementById('dishRelative').value = selectedRelativeFilter !== 'ALL' ? selectedRelativeFilter : '';
+                setModalStations(['upper_oven']);
+                document.getElementById('dishStartTime').value = 60;
+                selectModalDuration(30);
+                document.getElementById('dishAfterId').value = '';
+                document.getElementById('dishTemp').value = '';
+                document.getElementById('dishNotes').value = '';
+                deleteBtn.classList.add('hidden');
+                dupBtn.classList.add('hidden');
+            }
+
+            updateServePreview();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDishModal() {
+            const modal = document.getElementById('dishModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // --- EXPORT / SHARE TEXT GENERATOR ---
+        function generateScheduleText() {
+            const textarea = document.getElementById('exportTextArea');
+            if (dishes.length === 0) {
+                textarea.value = 'No appetizers scheduled yet!';
+                return;
+            }
+
+            const lines = ['🎄 CHRISTMAS APPETIZER SCHEDULE 🎄', '====================================', ''];
+
+            if (exportGroupMode === 'RELATIVE') {
+                const relatives = [...new Set(dishes.map(d => d.relative.trim()))].sort();
+                relatives.forEach(rel => {
+                    lines.push(`👤 ${rel.toUpperCase()}`);
+                    const relDishes = dishes.filter(d => d.relative === rel).sort((a, b) => a.startMin - b.startMin);
+                    relDishes.forEach(d => {
+                        const stationNames = d.stations.map(id => STATIONS.find(s => s.id === id)?.shortName || id).join(' + ');
+                        lines.push(`  • ${formatMinutesToTime(d.startMin)} – ${formatMinutesToTime(d.startMin + d.duration)}: ${d.name} [${stationNames}${d.temp ? ` @ ${d.temp}` : ''}]`);
+                        if (d.notes) lines.push(`    Note: ${d.notes}`);
+                    });
+                    lines.push('');
+                });
+            } else {
+                const sorted = [...dishes].sort((a, b) => a.startMin - b.startMin);
+                sorted.forEach(d => {
+                    const stationNames = d.stations.map(id => STATIONS.find(s => s.id === id)?.shortName || id).join(' + ');
+                    lines.push(`⏰ ${formatMinutesToTime(d.startMin)} – ${formatMinutesToTime(d.startMin + d.duration)} | ${d.name} (${d.relative})`);
+                    lines.push(`   Station: ${stationNames}${d.temp ? ` • ${d.temp}` : ''}`);
+                    if (d.notes) lines.push(`   Note: ${d.notes}`);
+                    lines.push('');
+                });
+            }
+
+            textarea.value = lines.join('\n').trim();
+        }
+
+        // --- WIRE ALL EVENT LISTENERS & BOOTSTRAP ---
+        function bindEventListeners() {
+            // Delete Dish
+            document.getElementById('deleteDishBtn').addEventListener('click', () => {
+                const id = document.getElementById('dishId').value;
+                const target = dishes.find(d => d.id === id);
+                if (!target) return;
+                dishes = dishes.filter(d => d.id !== id).map(d => d.afterId === id ? { ...d, afterId: '' } : d);
+                if (selectedGridDishId === id) selectedGridDishId = null;
+                saveToStorage();
+                closeDishModal();
+                renderAll();
+                showToast(`Removed "${target.name}"`);
+            });
+
+            // Duplicate Dish
+            document.getElementById('duplicateDishBtn').addEventListener('click', () => {
+                const id = document.getElementById('dishId').value;
+                const orig = dishes.find(d => d.id === id);
+                if (orig) {
+                    const copy = {
+                        ...orig,
+                        stations: [...orig.stations],
+                        id: 'd_' + Date.now(),
+                        name: orig.name + ' (Batch 2)',
+                        startMin: Math.min(TOTAL_MINUTES - orig.duration, orig.startMin + orig.duration),
+                        afterId: orig.id
+                    };
+                    dishes.push(copy);
+                    saveToStorage();
+                    closeDishModal();
+                    renderAll();
+                    showToast(`Created Batch 2 of "${orig.name}"`);
+                }
+            });
+
+            // Publish / Clear controls
+
+            document.getElementById('resetSampleBtn').addEventListener('click', () => {
+                if (isPublishMode) return;
+                if (!window.confirm('Reset all dishes to the demo sample?')) return;
+                dishes = JSON.parse(JSON.stringify(SAMPLE_DISHES));
+                selectedRelativeFilter = 'ALL';
+                selectedGridDishId = null;
+                saveToStorage();
+                renderAll();
+                showToast('Restored sample Christmas appetizers');
+            });
+
+            document.getElementById('clearAllBtn').addEventListener('click', () => {
+                if (isPublishMode) return;
+                if (!window.confirm('Clear every dish from this schedule?')) return;
+                dishes = [];
+                selectedRelativeFilter = 'ALL';
+                selectedGridDishId = null;
+                saveToStorage();
+                renderAll();
+                showToast('Cleared all dishes');
+            });
+
+            // View Toggles
+            document.getElementById('viewFlowBtn').addEventListener('click', () => setActiveView('FLOW'));
+            document.getElementById('viewGridBtn').addEventListener('click', () => setActiveView('GRID'));
+            document.getElementById('mobileToggleViewBtn').addEventListener('click', () => {
+                setActiveView(activeView === 'FLOW' ? 'GRID' : 'FLOW');
+            });
+
+            // Flow Group Toggles
+            document.getElementById('flowGroupTimeBtn').addEventListener('click', () => {
+                flowGroupBy = 'TIME';
+                document.getElementById('flowGroupTimeBtn').className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-evergreen-900 shadow-xs transition cursor-pointer';
+                document.getElementById('flowGroupStationBtn').className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+                renderAll();
+            });
+            document.getElementById('flowGroupStationBtn').addEventListener('click', () => {
+                flowGroupBy = 'STATION';
+                document.getElementById('flowGroupStationBtn').className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white text-evergreen-900 shadow-xs transition cursor-pointer';
+                document.getElementById('flowGroupTimeBtn').className = 'px-2.5 py-1 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+                renderAll();
+            });
+
+            // Grid Quick Nudge Controls
+            document.getElementById('gridNudgeBackBtn').addEventListener('click', () => {
+                if (selectedGridDishId) nudgeDishTime(selectedGridDishId, -15);
+            });
+            document.getElementById('gridNudgeFwdBtn').addEventListener('click', () => {
+                if (selectedGridDishId) nudgeDishTime(selectedGridDishId, 15);
+            });
+            document.getElementById('gridEditSelectedBtn').addEventListener('click', () => {
+                const dish = dishes.find(d => d.id === selectedGridDishId);
+                if (dish) openDishModal(dish);
+            });
+
+            // Toggle Flowchart Arrows
+            document.getElementById('toggleFlowsBtn').addEventListener('click', () => {
+                showFlowArrows = !showFlowArrows;
+                document.getElementById('flowStatusText').textContent = showFlowArrows ? 'ON' : 'OFF';
+                renderDependencyArrows();
+            });
+
+            // Connect Mode Toggle
+            document.getElementById('linkModeBtn').addEventListener('click', () => {
+                isLinkMode = !isLinkMode;
+                linkSourceDishId = null;
+                document.getElementById('linkBanner').classList.toggle('hidden', !isLinkMode);
+                document.getElementById('linkModeBtn').classList.toggle('ring-2', isLinkMode);
+                document.getElementById('linkModeBtn').classList.toggle('ring-gold-400', isLinkMode);
+                renderAll();
+            });
+
+            // Open Add Dish Modal
+            document.getElementById('addDishBtn').addEventListener('click', () => openDishModal(null));
+            document.getElementById('mobileAddDishBtn').addEventListener('click', () => openDishModal(null));
+
+            // Close Dish Modal
+            document.getElementById('closeModalBtn').addEventListener('click', closeDishModal);
+            document.getElementById('cancelModalBtn').addEventListener('click', closeDishModal);
+            document.getElementById('dishModal').addEventListener('click', (e) => {
+                if (e.target.id === 'dishModal') closeDishModal();
+            });
+
+            // Time Steppers & Start Time Preview
+            document.getElementById('dishStartTime').addEventListener('change', updateServePreview);
+            document.querySelectorAll('.time-step-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const select = document.getElementById('dishStartTime');
+                    const step = parseInt(btn.dataset.step, 10);
+                    const next = Math.max(0, Math.min(TOTAL_MINUTES - 15, parseInt(select.value, 10) + step));
+                    select.value = next;
+                    updateServePreview();
+                });
+            });
+
+            // Snap After Button
+            document.getElementById('snapAfterBtn').addEventListener('click', () => {
+                const afterId = document.getElementById('dishAfterId').value;
+                if (!afterId) {
+                    showToast('Pick a dish in "Follows Dish" first');
+                    return;
+                }
+                const parent = dishes.find(d => d.id === afterId);
+                if (parent) {
+                    const dur = parseInt(document.getElementById('dishDuration').value || '30', 10);
+                    const targetStart = Math.max(0, Math.min(TOTAL_MINUTES - dur, parent.startMin + parent.duration));
+                    document.getElementById('dishStartTime').value = targetStart;
+                    updateServePreview();
+                    showToast(`Snapped to ${formatMinutesToTime(targetStart)}`);
+                }
+            });
+
+            // Save Dish Form Submit
+            document.getElementById('dishForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (isPublishMode) {
+                    closeDishModal();
+                    showToast('Exit Publish View to edit dishes');
+                    return;
+                }
+                const id = document.getElementById('dishId').value;
+                const name = document.getElementById('dishName').value.trim();
+                const relative = document.getElementById('dishRelative').value.trim();
+                const startMin = parseInt(document.getElementById('dishStartTime').value, 10);
+                const duration = parseInt(document.getElementById('dishDuration').value, 10);
+                const afterId = document.getElementById('dishAfterId').value;
+                const temp = document.getElementById('dishTemp').value.trim();
+                const notes = document.getElementById('dishNotes').value.trim();
+
+                if (!name || !relative) return;
+
+                if (id) {
+                    const idx = dishes.findIndex(d => d.id === id);
+                    if (idx !== -1) {
+                        dishes[idx] = {
+                            ...dishes[idx],
+                            name,
+                            relative,
+                            stations: [...modalSelectedStations],
+                            startMin,
+                            duration,
+                            afterId,
+                            temp,
+                            notes
+                        };
+                    }
+                    showToast(`Updated "${name}"`);
+                } else {
+                    const newDish = {
+                        id: 'd_' + Date.now(),
+                        name,
+                        relative,
+                        stations: [...modalSelectedStations],
+                        startMin,
+                        duration,
+                        afterId,
+                        temp,
+                        notes
+                    };
+                    dishes.push(newDish);
+                    selectedGridDishId = newDish.id;
+                    showToast(`Added "${name}"`);
+                }
+
+                saveToStorage();
+                closeDishModal();
+                renderAll();
+            });
+
+            // Export / Share Modal
+            const openExport = () => {
+                generateScheduleText();
+                const modal = document.getElementById('exportModal');
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            };
+            document.getElementById('exportBtn').addEventListener('click', openExport);
+            document.getElementById('mobileExportBtn').addEventListener('click', openExport);
+            document.getElementById('closeExportBtn').addEventListener('click', () => {
+                const modal = document.getElementById('exportModal');
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            });
+            document.getElementById('exportModal').addEventListener('click', (e) => {
+                if (e.target.id === 'exportModal') {
+                    e.target.classList.add('hidden');
+                    e.target.classList.remove('flex');
+                }
+            });
+
+            document.getElementById('groupByRelativeTab').addEventListener('click', () => {
+                exportGroupMode = 'RELATIVE';
+                document.getElementById('groupByRelativeTab').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white shadow-xs text-evergreen-900 transition cursor-pointer';
+                document.getElementById('groupByTimeTab').className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+                generateScheduleText();
+            });
+            document.getElementById('groupByTimeTab').addEventListener('click', () => {
+                exportGroupMode = 'TIME';
+                document.getElementById('groupByTimeTab').className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white shadow-xs text-evergreen-900 transition cursor-pointer';
+                document.getElementById('groupByRelativeTab').className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+                generateScheduleText();
+            });
+
+            document.getElementById('copyScheduleBtn').addEventListener('click', () => {
+                const textarea = document.getElementById('exportTextArea');
+                textarea.select();
+                document.execCommand('copy');
+                document.getElementById('copyBtnText').textContent = 'Copied!';
+                showToast('Schedule copied to clipboard!');
+                setTimeout(() => {
+                    document.getElementById('copyBtnText').textContent = 'Copy Text';
+                }, 2000);
+            });
+
+            document.getElementById('nativeShareBtn').addEventListener('click', async () => {
+                const text = document.getElementById('exportTextArea').value;
+                try {
+                    await navigator.share({
+                        title: 'Christmas Appetizer Schedule',
+                        text
+                    });
+                } catch (err) {
+                    if (err.name !== 'AbortError') {
+                        showToast('Could not open share sheet');
+                    }
+                }
+            });
+
+            document.getElementById('editorPasswordForm').addEventListener('submit', (event) => {
+                event.preventDefault();
+                const input = document.getElementById('editorPasswordInput');
+                const error = document.getElementById('editorPasswordError');
+
+                if (input.value === EDITOR_PASSWORD) {
+                    editorUnlocked = true;
+                    localStorage.setItem('xmas_appetizer_editor_unlocked', 'true');
+                    closeEditorPasswordModal();
+                    setPublishMode(false);
+                } else {
+                    error.classList.remove('hidden');
+                    input.select();
+                }
+            });
+
+            document.getElementById('closeEditorPasswordBtn').addEventListener('click', closeEditorPasswordModal);
+            document.getElementById('cancelEditorPasswordBtn').addEventListener('click', closeEditorPasswordModal);
+
+            document.getElementById('editorPasswordModal').addEventListener('click', (event) => {
+                if (event.target === event.currentTarget) closeEditorPasswordModal();
+            });
+        }
+
+        // --- BOOTSTRAP ON DOM READY ---
+        document.addEventListener('DOMContentLoaded', () => {
+            loadFromStorage();
+            initStaticUI();
+            bindEventListeners();
+
+            editorUnlocked = localStorage.getItem('xmas_appetizer_editor_unlocked') === 'true';
+            const publishedByUrl = new URLSearchParams(window.location.search).get('mode') === 'publish';
+            const publishedByStorage = localStorage.getItem('xmas_appetizer_publish_mode') === 'true';
+            setPublishMode(publishedByUrl || publishedByStorage, false);
+
+            setActiveView(window.innerWidth >= 768 ? 'GRID' : 'FLOW');
+        });
+    </script>
+</body>
+</html>
